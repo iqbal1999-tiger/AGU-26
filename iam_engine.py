@@ -27,7 +27,12 @@ DEPOT_COMMUNITY_HOURS = np.array(
     [[3.5, 5.0, 3.0, 2.5], [4.5, 2.5, 5.5, 6.0], [5.0, 6.0, 3.0, 4.0]],
     dtype=np.float64,
 )
-WORKER_IDS = ("khulna_responder", "satkhira_responder", "bagerhat_responder")
+WORKER_HOME_DEPOT = np.repeat(np.arange(len(DEPOTS)), 4)
+WORKER_IDS = tuple(
+    f"{DEPOTS[depot]}_responder_{worker + 1:02d}"
+    for depot in range(len(DEPOTS))
+    for worker in range(4)
+)
 
 
 class IAMEngine:
@@ -157,7 +162,9 @@ class IAMEngine:
             0.0,
             0.98,
         )
-        self.road_access = np.clip(1.0 - damage, 0.02, 1.0)
+        self.road_access = np.broadcast_to(
+            np.clip(1.0 - damage, 0.02, 1.0), (len(DEPOTS), len(COMMUNITIES))
+        ).copy()
 
     def state(self) -> dict[str, Any]:
         """Return a copy of the complete current state shared by all model families."""
@@ -337,11 +344,18 @@ class IAMEngine:
         heat_load = max(0.0, weather["air_temperature_c"] - 26.0)
         humidity_load = weather["relative_humidity_pct"] / 100.0
         for index, worker_id in enumerate(WORKER_IDS):
-            ratio = float(work_rest[index])
+            depot = WORKER_HOME_DEPOT[index]
+            ratio = float(work_rest[depot])
+            task_intensity = 0.85 + 0.1 * (index % 4)
             strain_delta = max(
                 0.0,
-                (heat_load * 0.0025 + humidity_load * 0.004 + ratio * 0.012)
-                / staffing[index],
+                (
+                    heat_load * 0.0025
+                    + humidity_load * 0.004
+                    + ratio * 0.012
+                )
+                * task_intensity
+                / staffing[depot],
             )
             self.worker_strain[index] = max(
                 0.0, self.worker_strain[index] * 0.94 + strain_delta
@@ -372,10 +386,10 @@ class IAMEngine:
                     "solar_radiation_w_m2": weather["solar_radiation_w_m2"],
                     "wind_speed_m_s": weather["wind_speed_m_s"],
                     "work_rest_ratio": ratio,
-                    "shift_start_hour": self.hour % 24,
-                    "acclimatization_status": int(self.hour >= 72),
-                    "staffing_density": float(staffing[index]),
-                    "task_intensity": 1.0,
+                    "shift_start_hour": 6.0,
+                    "acclimatization_status": int(self.hour >= 24 or index % 4 == 0),
+                    "staffing_density": float(staffing[depot]),
+                    "task_intensity": task_intensity,
                     "physiological_heat_strain": float(self.worker_strain[index]),
                     "core_temp_c": float(self.worker_core_temp_c[index]),
                     "psi": float(np.clip(self.worker_strain[index] * 2.0, 0, 10)),
@@ -396,7 +410,9 @@ class IAMEngine:
             "mean_road_access": float(access.mean()),
             "isolated_union_fraction": float(np.mean(access < 0.2)),
             "grid_available_fraction": float(self.grid_available.mean()),
-            "cold_chain_uptime": float(self.cold_chain_in_range_hours / max(1, (self.hour + 1) * 3)),
+            "cold_chain_uptime": float(
+                self.cold_chain_in_range_hours / max(1, self.hour * 3)
+            ),
             "infections": float(self.infections.sum()),
             "unmet_demand": float(self.demand.sum()),
             "total_delivered_units": float(self.total_delivered),

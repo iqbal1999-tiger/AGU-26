@@ -23,6 +23,9 @@ gbm-evaluate = "evaluate:main"
 agu-fetch-thermal-data = "fetch_thermal_health_data:main"
 agu-ltmle = "ltmle_estimator:main"
 agu-policy-analysis = "policy_analysis:main"
+agu-fetch-iam-data = "fetch_iam_data:main"
+agu-benchmark-iam = "benchmark_runner:main"
+agu-train-iam-marl = "train_iam_marl:main"
 
 [tool.setuptools]
 py-modules = [
@@ -30,6 +33,11 @@ py-modules = [
     "evaluate",
     "fetch_data",
     "fetch_thermal_health_data",
+    "fetch_iam_data",
+    "iam_engine",
+    "scenarios",
+    "benchmark_runner",
+    "train_iam_marl",
     "ltmle_estimator",
     "policy_analysis",
     "scm_dag",

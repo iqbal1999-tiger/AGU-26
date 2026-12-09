@@ -65,7 +65,8 @@ def scm_ltmle_schedule_actions(engine: IAMEngine) -> dict[str, Any]:
     temperature = engine.last_weather["air_temperature_c"]
     ratios = np.full(3, 0.75 if temperature < 32.0 else 0.5)
     staffing = np.full(3, 1.0 if temperature < 32.0 else 1.15)
-    ratios = np.where(engine.worker_strain > 0.35, np.minimum(ratios, 0.45), ratios)
+    depot_strain = engine.worker_strain.reshape(len(DEPOTS), -1).max(axis=1)
+    ratios = np.where(depot_strain > 0.35, np.minimum(ratios, 0.45), ratios)
     actions["work_rest_ratio"] = ratios
     actions["staffing_density"] = staffing
     return actions
@@ -79,6 +80,11 @@ def mappo_policy_actions(engine: IAMEngine, policy: Any) -> dict[str, Any]:
     ]
     batch = np.stack([observations[name] for name in agent_names])
     actions, _ = policy.act(batch, deterministic=True)
+    return decode_mappo_actions(engine, actions)
+
+
+def decode_mappo_actions(engine: IAMEngine, actions: np.ndarray) -> dict[str, Any]:
+    """Translate six repository MAPPO action vectors into IAM policy controls."""
     if actions.shape != (6, 3):
         raise ValueError("MAPPO policy returned an action array with an incompatible shape")
     shipments = np.zeros((3, 4, 4), dtype=float)
@@ -168,6 +174,10 @@ def run_benchmark(
                         "episode": episode + 1,
                         "seed": episode_seed,
                         **row,
+                        "worker_id": (
+                            f"{scenario.name}_{policy_name}_ep{episode + 1}_"
+                            f"{row['worker_id']}"
+                        ),
                     }
                     for row in engine.worker_records
                 )

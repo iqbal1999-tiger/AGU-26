@@ -194,6 +194,88 @@ only under consistency, exchangeability, positivity, correct time ordering,
 and valid worker-level data assumptions. Inspect adherence and weights for
 positivity problems and locally validate all policies before use.
 
+## Coupled hourly IAM benchmark
+
+`iam_engine.py` adds a seeded hourly state shared by resource-allocation and
+worker-scheduling policies. It couples scenario-driven surge, tide and rain
+inundation; surface salinity and water contamination; road access and grid /
+microgrid / vaccine cold-chain state; waterborne illness and medical demand;
+and hourly ambient conditions with responder work/rest, strain, core-temperature,
+dehydration, and simulated injury fields. Four named community proxies and
+three depots are used; locations, hazard profiles, population, disease
+transmission, and infrastructure response remain transparent assumptions.
+The Remal-like scenarios are not calibrated estimates of measured Remal
+inundation or health outcomes.
+
+Both `IAMEngine.state()` and `IAMEngine.observations()` expose the current
+simulation state. `benchmark_runner.py` supplies a centralized heuristic, an
+SCM/LTMLE-inspired heat-scheduling policy, and an adapter for the repository's
+MAPPO actor. Worker records follow the existing LTMLE input schema and are
+explicitly marked synthetic; the adaptive schedule is not an estimated causal
+policy. Simulation records are not clinical forecasts, dispatch advice, or
+observational evidence.
+
+### IAM setup and run
+
+From the repository root, using Python 3.10 or newer:
+
+```bash
+python -m venv .venv
+source .venv/bin/activate          # Windows: .venv\Scripts\activate
+python -m pip install --upgrade pip
+python -m pip install -e .
+# Fetch NASA POWER hourly ambient weather and an optional OSM road extract;
+# the source catalog is written even when external requests fail.
+python fetch_iam_data.py --start 2024-05-20 --end 2024-06-30
+# Or generate only the provenance catalog without network access.
+python fetch_iam_data.py --catalog-only
+# Run baseline, Remal-like compound, and severe grid/road/heat scenarios.
+python benchmark_runner.py --horizon 72 --episodes 3 --seed 42
+# Train a MAPPO actor on the same IAM, then compare it in the IAM benchmark.
+python train_iam_marl.py --episodes 200 --horizon 72 --seed 42
+python benchmark_runner.py --horizon 72 --episodes 3 --seed 500 \
+  --marl-policy models/iam_mappo_policy.npz
+```
+
+Outputs include `iam_data_sources.csv`, optional downloaded files under
+`data/raw/`, hourly policy/scenario trajectories in
+`results/iam_simulation_results.csv`, aggregated summaries in
+`results/iam_simulation_summary.csv`, and explicitly synthetic responder rows
+in `results/iam_worker_exposure_synthetic.csv`. The latter can exercise the
+existing causal pipeline, for example:
+
+```bash
+python ltmle_estimator.py --data results/iam_worker_exposure_synthetic.csv
+```
+
+The causal estimator still requires its assumptions and data-quality checks;
+synthetic scenario outputs cannot establish real-world causal effects.
+
+### IAM source catalog
+
+`iam_data_sources.csv` records the sources actually used for ambient weather
+or event context, along with candidate references that are not yet downloaded
+or used as calibrated model inputs.
+
+| Source | Coverage / role | Direct link |
+|---|---|---|
+| NASA POWER hourly meteorology | Khulna point; weather input when fetched | [NASA POWER API](https://power.larc.nasa.gov/api/temporal/hourly/point?parameters=T2M%2CRH2M%2CALLSKY_SFC_SW_DWN%2CWS10M&community=AG&longitude=89.5&latitude=22.5&start=20240520&end=20240522&format=JSON&time-standard=UTC) |
+| OpenStreetMap via Overpass | Current coastal GBM road geometry; optional network-calibration context | [Overpass API](https://overpass-api.de/api/interpreter) |
+| HDX Bangladesh roads | Road network and condition attributes; candidate network calibration | [HDX roads](https://data.humdata.org/dataset/2c29f508-b78b-4d84-98f6-04d78219f1cf) |
+| HDX / LGED Bangladesh health facilities | Facility locations; candidate depot/facility calibration | [HDX health facilities](https://data.humdata.org/dataset/bangladesh-health-facilities-by-lged) |
+| OpenInfraMap Bangladesh | Mapped power plants and lines; candidate grid calibration | [Electricity infrastructure](https://openinframap.org/stats/area/Bangladesh) |
+| UN OCHA Bangladesh COD boundaries | Bangladesh administrative-level boundary reference | [HDX dataset resource](https://data.humdata.org/dataset/401d3fae-4262-48c9-891f-461fd776d49b/resource/8989425b-1c58-4407-9d4e-fbd89737295b) |
+| WorldPop Bangladesh population counts | 2020, approximately 100 m; candidate population calibration | [WorldPop dataset](https://hub.worldpop.org/geodata/summary?id=25280) |
+| Bangladesh Salinity Information System | River salinity by year, district, upazila, and river; calibration reference | [Bangladesh Open Data](https://data.gov.bd/dataset/salinity-information-system/resource/441ba431-1d65-4989-8e94-c3472d1a517e) |
+| NOAA IBTrACS v04r01 | Global cyclone best-track archive; track verification reference | [IBTrACS CSV](https://www.ncei.noaa.gov/data/international-best-track-archive-for-climate-stewardship-ibtracs/v04r01/access/csv/ibtracs.ALL.list.v04r01.csv) |
+| Copernicus Emergency Management Service | Bangladesh flooding context, May–June 2024 | [Copernicus EMS report](https://emergency.copernicus.eu/news/flooding-in-bangladesh-may-to-june-2024/) |
+| WHO Global Cholera and AWD Dashboard | Public disease-surveillance reference | [WHO data downloads](https://who-global-cholera-and-awd-dashboard-1-who.hub.arcgis.com/pages/data-download) |
+| UNICEF Bangladesh Remal Situation Report No. 5 | Cyclone response context, 9 June 2024 | [UNICEF report](https://www.unicef.org/documents/bangladesh-humanitarian-situation-report-no-5-cyclone-remal-09-june-2024) |
+
+Run `python -m unittest discover -s tests` to execute repository tests,
+including IAM determinism, policy interface, provenance schema, and benchmark
+output checks.
+
 ### Install and run
 
 From the repository root, with Python 3.10 or newer:
