@@ -8,6 +8,7 @@ Outputs are synthetic simulation records, not operational or clinical forecasts.
 from __future__ import annotations
 
 import csv
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any
 
@@ -362,7 +363,10 @@ class IAMEngine:
             self.worker_records.append(
                 {
                     "worker_id": worker_id,
-                    "timestamp": f"hour_{self.hour:04d}",
+                    "timestamp": (
+                        datetime(2024, 5, 26, tzinfo=timezone.utc)
+                        + timedelta(hours=self.hour)
+                    ).isoformat(),
                     "air_temperature_c": weather["air_temperature_c"],
                     "relative_humidity_pct": weather["relative_humidity_pct"],
                     "solar_radiation_w_m2": weather["solar_radiation_w_m2"],
@@ -378,6 +382,7 @@ class IAMEngine:
                     "heart_rate_drift": float(self.worker_strain[index] * 8.0),
                     "dehydration_pct": float(self.worker_dehydration_pct[index]),
                     "acute_injury": int(self.rng.random() < injury_probability),
+                    "synthetic_data": True,
                 }
             )
 
