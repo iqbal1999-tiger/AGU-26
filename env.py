@@ -283,7 +283,8 @@ class GBMMedicalLogisticsEnv(gym.Env):
                 self.demand[community, commodity] -= amount
                 self.delivered[community, commodity] += amount
                 self.total_delivered += amount
-                self.delivery_hours.append(float(shipment["latency"]))
+                actual_latency = float(self.hour + 1) - float(shipment["departed"])
+                self.delivery_hours.append(actual_latency)
                 newly_covered = not self.covered[community] and (
                     self.delivered[community, 0] >= self.coverage_targets[community, 0]
                     and self.delivered[community, 2] >= self.coverage_targets[community, 1]
@@ -291,7 +292,7 @@ class GBMMedicalLogisticsEnv(gym.Env):
                 if newly_covered:
                     self.covered[community] = True
                     reward += 4.0 * float(POPULATIONS[community] / POPULATIONS.sum())
-                reward += 0.16 * amount - 0.015 * amount * float(shipment["latency"])
+                reward += 0.16 * amount - 0.015 * amount * actual_latency
                 if commodity == 3:
                     reward += 0.08 * amount
             else:

@@ -48,6 +48,23 @@ class EnvironmentTests(unittest.TestCase):
         for index, agent in enumerate(env.possible_agents):
             self.assertTrue(env.action_space[agent].contains(actions[index]))
 
+    def test_delivery_latency_includes_pending_delay(self):
+        env = GBMMedicalLogisticsEnv(horizon=3, seed=7)
+        env.reset(seed=7)
+        env.pending = [
+            {
+                "community": 0,
+                "commodity": 0,
+                "amount": 1.0,
+                "arrival": 0.5,
+                "departed": 0.0,
+                "latency": 0.5,
+            }
+        ]
+        reward = env._advance_shipments()
+        self.assertEqual(env.delivery_hours, [1.0])
+        self.assertAlmostEqual(reward, 0.145)
+
 
 if __name__ == "__main__":
     unittest.main()
