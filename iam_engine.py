@@ -425,6 +425,11 @@ class IAMEngine:
         regional_cold_chain_in_range = bool(
             np.all((self.cold_room_c >= 2.0) & (self.cold_room_c <= 8.0))
         )
+        mean_delivery_latency = (
+            self.delivery_latency_weighted_hours / self.delivery_latency_weighted_units
+            if self.delivery_latency_weighted_units > 0
+            else float("nan")
+        )
         return {
             "mean_flood_depth_m": float(self.flood_depth_m.mean()),
             "max_flood_depth_m": float(self.flood_depth_m.max()),
@@ -442,10 +447,7 @@ class IAMEngine:
                 self.cold_chain_in_range_hours / max(1, self.hour * 3)
             ),
             "regional_cold_chain_in_range": float(regional_cold_chain_in_range),
-            "mean_delivery_latency_hours": float(
-                self.delivery_latency_weighted_hours
-                / max(1.0, self.delivery_latency_weighted_units)
-            ),
+            "mean_delivery_latency_hours": float(mean_delivery_latency),
             "infections": float(self.infections.sum()),
             "unmet_demand": float(self.demand.sum()),
             "total_delivered_units": float(self.total_delivered),

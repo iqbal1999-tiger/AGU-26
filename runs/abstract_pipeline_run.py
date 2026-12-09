@@ -95,27 +95,35 @@ def _episode_metrics(rows: list[dict[str, Any]], horizon: int) -> dict[str, floa
         if float(row["regional_cold_chain_in_range"]) >= 1:
             restored_run += 1
             if restored_run == 3:
-                restoration_hour = float(row["hour"] - 2)
+                restoration_hour = float(int(row["hour"]) - 2)
                 break
         else:
             restored_run = 0
     return {
-        "mean_flood_depth_m": float(np.mean([row["mean_flood_depth_m"] for row in rows])),
-        "max_flood_depth_m": float(max(row["max_flood_depth_m"] for row in rows)),
+        "mean_flood_depth_m": float(
+            np.mean([float(row["mean_flood_depth_m"]) for row in rows])
+        ),
+        "max_flood_depth_m": float(
+            max(float(row["max_flood_depth_m"]) for row in rows)
+        ),
         "proxy_coastal_inland_reach_km": float(
             max(row["proxy_coastal_inland_reach_km"] for row in rows)
         ),
-        "mean_salinity_ppt": float(np.mean([row["mean_salinity_ppt"] for row in rows])),
-        "mean_road_access": float(np.mean([row["mean_road_access"] for row in rows])),
+        "mean_salinity_ppt": float(
+            np.mean([float(row["mean_salinity_ppt"]) for row in rows])
+        ),
+        "mean_road_access": float(
+            np.mean([float(row["mean_road_access"]) for row in rows])
+        ),
         "modeled_road_isolation_fraction": float(
-            np.mean([row["isolated_union_fraction"] for row in rows])
+            np.mean([float(row["isolated_union_fraction"]) for row in rows])
         ),
         "assumed_care_deprivation_fraction": float(
             last["assumed_care_deprivation_fraction"]
         ),
         "care_coverage_proxy_fraction": float(last["care_coverage_proxy_fraction"]),
         "mean_grid_available_fraction": float(
-            np.mean([row["grid_available_fraction"] for row in rows])
+            np.mean([float(row["grid_available_fraction"]) for row in rows])
         ),
         "cold_chain_uptime_fraction": float(last["cold_chain_uptime"]),
         "hours_to_3h_regional_cold_chain_restoration": restoration_hour,
@@ -130,7 +138,6 @@ def _episode_metrics(rows: list[dict[str, Any]], horizon: int) -> dict[str, floa
 
 
 def _run_marl_benchmark(
-    output_dir: Path,
     seed: int,
     horizon: int,
     episodes: int,
@@ -182,7 +189,9 @@ def _run_marl_benchmark(
         )
     )
     episode_counts = (
-        detail.groupby(["scenario", "policy"])["episode"].nunique().rename("episodes")
+        detail.groupby(["scenario", "policy"])["episode"]
+        .nunique()
+        .reset_index(name="episodes")
     )
     summary = summary.merge(episode_counts, on=["scenario", "policy"])
     summary["synthetic_simulation"] = True
@@ -498,10 +507,9 @@ def run_pipeline(
     results_dir.mkdir(parents=True, exist_ok=True)
     poster_dir.mkdir(parents=True, exist_ok=True)
 
-    metrics = _run_marl_benchmark(
-        results_dir, seed, horizon, episodes, training_episodes
-    )
+    metrics = _run_marl_benchmark(seed, horizon, episodes, training_episodes)
     metrics.to_csv(results_dir / "metrics_summary.csv", index=False)
+    metrics = pd.read_csv(results_dir / "metrics_summary.csv")
     effects = _run_causal_mtp(
         results_dir / "causal_mtp_effects.csv",
         seed,
@@ -510,6 +518,7 @@ def run_pipeline(
         folds,
         bootstrap,
     )
+    effects = pd.read_csv(results_dir / "causal_mtp_effects.csv")
     _save_charts(metrics, effects, poster_dir)
     _write_poster(poster_dir / "gbm_marl_poster.tex", metrics)
     _write_report(

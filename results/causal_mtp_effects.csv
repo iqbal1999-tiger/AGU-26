@@ -1,0 +1,5 @@
+mtp_domain,policy,intervention,estimated_policy_injury_risk,observed_worker_injury_risk,risk_difference,risk_difference_ci_lower,risk_difference_ci_upper,risk_reduction,workers,worker_shifts,policy_adherence_rate,maximum_cumulative_weight,crossfit_folds,worker_bootstrap_replicates,synthetic_data,interpretation
+work_rest_ratio,mtp_work_rest_ratio,Cap hot-shift work fraction at 0.50 (30/30 work-rest),0.0,0.0,0.0,0.0,0.0,-0.0,12,24,1.0,1.0,2,5,True,Synthetic cohort estimate; not an empirical causal effect
+shift_start_time,mtp_shift_start_time,"Move shift start two hours earlier, no earlier than 04:00",0.0,0.0,0.0,0.0,0.0,-0.0,12,24,0.4166666666666667,3.6062838466054288,2,5,True,Synthetic cohort estimate; not an empirical causal effect
+acclimatization_status,mtp_acclimatization_status,Set acclimatization-program status to 1,0.0,0.0,0.0,0.0,0.0,-0.0,12,24,0.3333333333333333,25.0,2,5,True,Synthetic cohort estimate; not an empirical causal effect
+staffing_density,mtp_staffing_density,Raise staffing density to at least 1.20 in high solar load,0.0,0.0,0.0,0.0,0.0,-0.0,12,24,1.0,1.0,2,5,True,Synthetic cohort estimate; not an empirical causal effect
