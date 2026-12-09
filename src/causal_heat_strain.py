@@ -64,7 +64,7 @@ _WEATHER_ALIASES = {
         "temp_c",
         "temperature_c",
     ),
-    "relative_humidity": ("humidity", "rh", "relative_humidity_2m", "rh_percent"),
+    "relative_humidity": ("humidity", "rh", "rh2m", "relative_humidity_2m", "rh_percent"),
     "solar_radiation": (
         "solar_rad",
         "solar",
@@ -73,12 +73,12 @@ _WEATHER_ALIASES = {
         "ssrd",
         "surface_solar_radiation",
     ),
-    "wind_speed": ("wind", "wind_speed_10m", "ws", "wind_m_s"),
+    "wind_speed": ("wind", "ws10m", "wind_speed_10m", "ws", "wind_m_s"),
 }
-_TIME_ALIASES = ("datetime", "timestamp", "date_time", "valid_time", "time", "date")
+_TIME_ALIASES = ("datetime", "timestamp", "date_time", "shift_datetime", "valid_time", "shift_date", "time", "date")
 _LOG_ALIASES = {
     "work_rest_ratio": ("work_rest", "work_fraction", "work_ratio"),
-    "shift_start_hour": ("start_hour", "shift_start", "start_time_hour"),
+    "shift_start_hour": ("start_hour", "shift_start", "shift_start_time", "start_time_hour"),
     "acclimatization_status": ("acclimatized", "acclimatization", "acclimation_status"),
     "staffing_density": ("staff_density", "crew_density", "staffing_level"),
     "task_intensity": ("task_load", "task_demand", "physical_task_intensity"),
@@ -261,19 +261,56 @@ def _find_time_column(frame: pd.DataFrame) -> str:
     )
 
 
+def _parse_observation_time(frame: pd.DataFrame, fallback_column: str | None = None) -> pd.Series:
+    for year_column, month_column, day_column in (("year", "mo", "dy"), ("year", "month", "day")):
+        if all(column in frame for column in (year_column, month_column, day_column)):
+            parts: dict[str, pd.Series] = {
+                "year": pd.to_numeric(frame[year_column], errors="coerce"),
+                "month": pd.to_numeric(frame[month_column], errors="coerce"),
+                "day": pd.to_numeric(frame[day_column], errors="coerce"),
+            }
+            for hour_column in ("hr", "hour"):
+                if hour_column in frame:
+                    parts["hour"] = pd.to_numeric(frame[hour_column], errors="coerce")
+                    break
+            return pd.to_datetime(parts, errors="coerce")
+    if fallback_column is None:
+        fallback_column = _find_time_column(frame)
+    return pd.to_datetime(frame[fallback_column], errors="coerce")
+
+
+def _parse_shift_hour(values: pd.Series) -> pd.Series:
+    numeric = pd.to_numeric(values, errors="coerce")
+    text = values.astype("string").str.strip()
+    parsed = text.str.extract(r"(?i)^(\d{1,2}):(\d{2})(?::\d{2})?\s*(am|pm)?$")
+    hours = pd.to_numeric(parsed[0], errors="coerce")
+    minutes = pd.to_numeric(parsed[1], errors="coerce")
+    meridiem = parsed[2].str.lower()
+    hours = hours.where(meridiem != "pm", hours % 12 + 12)
+    hours = hours.where(meridiem != "am", hours % 12)
+    return numeric.fillna(hours + minutes.fillna(0.0) / 60.0)
+
+
 def _load_weather(path: Path) -> pd.DataFrame:
     weather = _rename_aliases(pd.read_csv(path), _WEATHER_ALIASES)
     missing = [column for column in WEATHER_COLUMNS if column not in weather]
     if missing:
         raise ValueError(f"{path} is missing meteorological columns: {', '.join(missing)}")
-    time_column = _find_time_column(weather)
-    weather["observation_time"] = pd.to_datetime(weather[time_column], errors="coerce")
+    time_column = next((name for name in _TIME_ALIASES if name in weather), None)
+    weather["observation_time"] = _parse_observation_time(weather, time_column)
     if weather["observation_time"].isna().all():
         raise ValueError(f"No valid date/time values found in {path}.")
     for column in WEATHER_COLUMNS:
         weather[column] = pd.to_numeric(weather[column], errors="coerce")
     weather = weather.dropna(subset=["observation_time"])
     weather = weather.groupby("observation_time", as_index=False)[list(WEATHER_COLUMNS)].mean()
+    if weather["ambient_temperature"].median() > 100.0:
+        weather["ambient_temperature"] -= 273.15
+    observation_spacing = weather["observation_time"].diff().dt.total_seconds().median()
+    if weather["solar_radiation"].median() <= 35.0 and observation_spacing >= 20.0 * 3600.0:
+        weather["solar_radiation"] *= 1000.0 / 24.0
+    elif weather["solar_radiation"].median() > 1000.0:
+        weather["solar_radiation"] /= 3600.0
     for column in WEATHER_COLUMNS:
         weather[column] = weather[column].fillna(weather[column].median())
     return weather.sort_values("observation_time").reset_index(drop=True)
@@ -281,13 +318,14 @@ def _load_weather(path: Path) -> pd.DataFrame:
 
 def _load_shift_logs(path: Path) -> pd.DataFrame:
     logs = _rename_aliases(pd.read_csv(path), _LOG_ALIASES)
-    time_column = _find_time_column(logs)
-    logs["shift_date"] = pd.to_datetime(logs[time_column], errors="coerce")
+    time_column = next((name for name in _TIME_ALIASES if name in logs), None)
+    logs["shift_date"] = _parse_observation_time(logs, time_column)
     if logs["shift_date"].isna().all():
         raise ValueError(f"No valid date/time values found in {path}.")
     if "shift_start_hour" not in logs:
-        logs["shift_start_hour"] = logs["shift_date"].dt.hour
-    logs["shift_start_hour"] = pd.to_numeric(logs["shift_start_hour"], errors="coerce")
+        inferred_hour = logs["shift_date"].dt.hour.astype(float)
+        logs["shift_start_hour"] = inferred_hour.mask(inferred_hour == 0.0, 6.0)
+    logs["shift_start_hour"] = _parse_shift_hour(logs["shift_start_hour"])
     for column, default in (
         ("work_rest_ratio", 0.70),
         ("acclimatization_status", 0.0),
@@ -438,7 +476,7 @@ def load_longitudinal_data(
         combined[column] = pd.to_numeric(combined[column], errors="coerce")
     combined["acclimatization_status"] = combined["acclimatization_status"].clip(0, 1)
     combined["work_rest_ratio"] = combined["work_rest_ratio"].clip(0.5, 0.9)
-    combined["shift_start_hour"] = combined["shift_start_hour"].clip(0, 23)
+    combined["shift_start_hour"] = combined["shift_start_hour"].clip(5, 10)
     combined["staffing_density"] = combined["staffing_density"].clip(lower=0.1)
     combined["task_intensity"] = pd.to_numeric(combined["task_intensity"], errors="coerce").fillna(0.55).clip(0, 1)
     combined["prior_heat_strain"] = pd.to_numeric(combined["prior_heat_strain"], errors="coerce").fillna(0).clip(0, 1)
