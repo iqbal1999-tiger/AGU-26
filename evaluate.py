@@ -10,7 +10,7 @@ from pathlib import Path
 import matplotlib.pyplot as plt
 import numpy as np
 
-from env import BASE_TRAVEL_HOURS, COMMODITIES, HUBS, create_env
+from env import BASE_TRAVEL_HOURS, HUBS, create_env
 from train_marl import MAPPO
 
 

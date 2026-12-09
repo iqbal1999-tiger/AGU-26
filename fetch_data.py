@@ -34,7 +34,7 @@ SOURCES = [
         "Spatial_Temporal_Coverage": "Khulna coastal GBM proxy point (22.5 N, 89.5 E); 20 May–30 June 2024",
         "Direct_URL_Link": POWER_URL,
         "License_or_Access_Type": "Public NASA POWER API; open access",
-        "How_Used_In_Model": "Fetched to data/raw/nasa_power_remal.json; daily temperature, precipitation and solar radiation inform scenario context, not a calibrated forecast.",
+        "How_Used_In_Model": "Fetched to data/raw/nasa_power_remal.json; daily precipitation and solar radiation affect simulated route disruption and PV availability; temperature is retained but unused.",
     },
     {
         "Dataset_Name": "OpenStreetMap road ways via Overpass API",
