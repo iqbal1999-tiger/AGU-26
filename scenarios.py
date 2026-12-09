@@ -19,6 +19,7 @@ class IAMScenario:
     heatwave_c: float = 0.0
     grid_outage_probability: float = 0.30
     road_outage_multiplier: float = 1.0
+    care_deprivation_fraction: float = 0.0
 
     def __post_init__(self) -> None:
         if self.horizon_hours < 1:
@@ -37,6 +38,8 @@ class IAMScenario:
             raise ValueError("hazard and outage multipliers must be nonnegative")
         if not 0 <= self.grid_outage_probability <= 1:
             raise ValueError("grid_outage_probability must be in [0, 1]")
+        if not 0 <= self.care_deprivation_fraction <= 1:
+            raise ValueError("care_deprivation_fraction must be in [0, 1]")
 
 
 def scenario_suite(horizon_hours: int = 72, seed: int = 42) -> tuple[IAMScenario, ...]:
@@ -64,6 +67,7 @@ def scenario_suite(horizon_hours: int = 72, seed: int = 42) -> tuple[IAMScenario
         heatwave_c=2.0,
         grid_outage_probability=0.48,
         road_outage_multiplier=1.15,
+        care_deprivation_fraction=0.82,
     )
     severe = replace(
         remal,
@@ -75,5 +79,6 @@ def scenario_suite(horizon_hours: int = 72, seed: int = 42) -> tuple[IAMScenario
         heatwave_c=4.0,
         grid_outage_probability=0.72,
         road_outage_multiplier=1.55,
+        care_deprivation_fraction=0.90,
     )
     return baseline, remal, severe

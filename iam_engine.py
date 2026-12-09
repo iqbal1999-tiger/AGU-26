@@ -97,8 +97,11 @@ class IAMEngine:
                 self.rng.uniform(1, 3, len(COMMUNITIES)),
             )
         )
+        self.initial_demand = self.demand.copy()
         self.pending: list[dict[str, float | int]] = []
         self.delivered = np.zeros_like(self.demand)
+        self.delivery_latency_weighted_hours = 0.0
+        self.delivery_latency_weighted_units = 0.0
         self.worker_core_temp_c = np.full(len(WORKER_IDS), 37.0)
         self.worker_strain = np.zeros(len(WORKER_IDS))
         self.worker_dehydration_pct = np.zeros(len(WORKER_IDS))
@@ -312,6 +315,7 @@ class IAMEngine:
                             "commodity": commodity,
                             "amount": amount,
                             "eta": max(1.0, eta),
+                            "dispatch_hour": self.hour,
                         }
                     )
 
@@ -327,6 +331,12 @@ class IAMEngine:
                 self.demand[community, commodity] -= amount
                 self.delivered[community, commodity] += amount
                 self.total_delivered += amount
+                if amount > 0:
+                    elapsed_hours = max(
+                        1.0, self.hour - int(shipment["dispatch_hour"]) + 1.0
+                    )
+                    self.delivery_latency_weighted_hours += amount * elapsed_hours
+                    self.delivery_latency_weighted_units += amount
             else:
                 remaining.append(shipment)
         self.pending = remaining
@@ -406,19 +416,40 @@ class IAMEngine:
                 }
             )
 
-    def metrics(self) -> dict[str, float]:
+    def metrics(self) -> dict[str, Any]:
         access = self.road_access.mean(axis=0)
+        essential_supply_covered = (
+            (self.delivered[:, 0] >= 0.2 * self.initial_demand[:, 0])
+            & (self.delivered[:, 2] >= 0.2 * self.initial_demand[:, 2])
+        )
+        regional_cold_chain_in_range = bool(
+            np.all((self.cold_room_c >= 2.0) & (self.cold_room_c <= 8.0))
+        )
+        delivery_latency_observed = self.delivery_latency_weighted_units > 0
+        mean_delivery_latency = (
+            self.delivery_latency_weighted_hours / self.delivery_latency_weighted_units
+            if delivery_latency_observed
+            else 0.0
+        )
         return {
             "mean_flood_depth_m": float(self.flood_depth_m.mean()),
             "max_flood_depth_m": float(self.flood_depth_m.max()),
+            "proxy_coastal_inland_reach_km": float(INLAND_KM.max()),
             "mean_salinity_ppt": float(self.surface_salinity_ppt.mean()),
             "contaminated_union_fraction": float(np.mean(self.water_contamination >= 0.4)),
             "mean_road_access": float(access.mean()),
             "isolated_union_fraction": float(np.mean(access < 0.2)),
+            "assumed_care_deprivation_fraction": float(
+                self.scenario.care_deprivation_fraction
+            ),
+            "care_coverage_proxy_fraction": float(essential_supply_covered.mean()),
             "grid_available_fraction": float(self.grid_available.mean()),
             "cold_chain_uptime": float(
                 self.cold_chain_in_range_hours / max(1, self.hour * 3)
             ),
+            "regional_cold_chain_in_range": float(regional_cold_chain_in_range),
+            "mean_delivery_latency_hours": float(mean_delivery_latency),
+            "delivery_latency_observed": float(delivery_latency_observed),
             "infections": float(self.infections.sum()),
             "unmet_demand": float(self.demand.sum()),
             "total_delivered_units": float(self.total_delivered),
