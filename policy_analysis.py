@@ -21,18 +21,29 @@ from scm_dag import draw_dag
 
 def _capacity_proxy(
     temperature: float,
+    humidity: float,
     work_fraction: float,
     start_hour: float,
     staffing_density: float,
     acclimatized: float,
+    wind_speed: float,
 ) -> float:
     """Transparent planning proxy, not a validated fatigue-safe capacity limit."""
     heat_penalty = max(0.0, temperature - 28.0) * 0.012
+    humidity_penalty = max(0.0, humidity - 50.0) * 0.0007
+    wind_credit = min(max(wind_speed, 0.0), 6.0) * 0.006
     schedule_penalty = max(0.0, work_fraction - 0.5) * 0.22
     late_start_penalty = max(0.0, start_hour - 5.0) * 0.012
     staffing_credit = min(max(staffing_density - 1.0, 0.0), 0.8) * 0.08
     acclimatization_credit = 0.06 * acclimatized
-    return float(np.clip(1 - heat_penalty - schedule_penalty - late_start_penalty + staffing_credit + acclimatization_credit, 0, 1))
+    return float(
+        np.clip(
+            1 - heat_penalty - humidity_penalty - schedule_penalty - late_start_penalty
+            + staffing_credit + acclimatization_credit + wind_credit,
+            0,
+            1,
+        )
+    )
 
 
 def analyze_policies(
@@ -80,36 +91,54 @@ def analyze_policies(
 
     schedule_rows = []
     for temperature in (30.0, 32.0, 33.0, 35.0, 38.0, 40.0):
-        for solar in (200.0, 500.0, 700.0, 900.0):
-            candidates = []
-            for ratio in (0.5, 0.6, 0.7, 0.8):
-                for start_hour in (4.0, 5.0, 6.0):
-                    staffing = 1.25 if solar >= 650 else 1.0
-                    capacity = _capacity_proxy(temperature, ratio, start_hour, staffing, 1.0)
-                    risk_row = results.iloc[
-                        (results["policy"].str.split("_").str[-1].astype(float) - ratio).abs().argmin()
-                    ]
-                    candidates.append(
-                        {
-                            "air_temperature_c": temperature,
-                            "solar_radiation_w_m2": solar,
-                            "work_rest_ratio": ratio,
-                            "work_minutes_per_60": int(round(ratio * 60)),
-                            "rest_minutes_per_60": int(round((1 - ratio) * 60)),
-                            "shift_start_hour_local": start_hour,
-                            "staffing_density_relative": staffing,
-                            "acclimatization_program": 1,
-                            "estimated_injury_risk": float(risk_row["risk"]),
-                            "estimated_risk_difference": float(risk_row["risk_difference"]),
-                            "risk_difference_ci_lower": float(risk_row["risk_difference_ci_lower"]),
-                            "risk_difference_ci_upper": float(risk_row["risk_difference_ci_upper"]),
-                            "capacity_proxy": capacity,
-                            "minimum_capacity_proxy": 0.65,
-                            "synthetic_data": bool(results["synthetic_data"].all()),
-                        }
+        for humidity in (50.0, 70.0, 90.0):
+            for wind in (1.0, 3.0, 5.0):
+                for solar in (200.0, 500.0, 700.0, 900.0):
+                    candidates = []
+                    for ratio in (0.5, 0.6, 0.7, 0.8):
+                        for start_hour in (4.0, 5.0, 6.0):
+                            staffing = 1.25 if solar >= 650 else 1.0
+                            capacity = _capacity_proxy(
+                                temperature, humidity, ratio, start_hour, staffing, 1.0, wind
+                            )
+                            risk_row = results.iloc[
+                                (
+                                    results["policy"].str.split("_").str[-1].astype(float)
+                                    - ratio
+                                ).abs().argmin()
+                            ]
+                            candidates.append(
+                                {
+                                    "air_temperature_c": temperature,
+                                    "relative_humidity_pct": humidity,
+                                    "solar_radiation_w_m2": solar,
+                                    "wind_speed_m_s": wind,
+                                    "work_rest_ratio": ratio,
+                                    "work_minutes_per_60": int(round(ratio * 60)),
+                                    "rest_minutes_per_60": int(round((1 - ratio) * 60)),
+                                    "shift_start_hour_local": start_hour,
+                                    "staffing_density_relative": staffing,
+                                    "acclimatization_program": 1,
+                                    "sample_average_policy_risk": float(risk_row["risk"]),
+                                    "estimated_risk_difference": float(risk_row["risk_difference"]),
+                                    "risk_difference_ci_lower": float(
+                                        risk_row["risk_difference_ci_lower"]
+                                    ),
+                                    "risk_difference_ci_upper": float(
+                                        risk_row["risk_difference_ci_upper"]
+                                    ),
+                                    "capacity_proxy": capacity,
+                                    "minimum_capacity_proxy": 0.65,
+                                    "synthetic_data": bool(results["synthetic_data"].all()),
+                                }
+                            )
+                    feasible = [row for row in candidates if row["capacity_proxy"] >= 0.65]
+                    schedule_rows.append(
+                        min(
+                            feasible or candidates,
+                            key=lambda row: row["sample_average_policy_risk"],
+                        )
                     )
-            feasible = [row for row in candidates if row["capacity_proxy"] >= 0.65]
-            schedule_rows.append(min(feasible or candidates, key=lambda row: row["estimated_injury_risk"]))
     schedule = pd.DataFrame(schedule_rows)
     schedule.to_csv(output / "optimal_shift_policies.csv", index=False)
     draw_dag(output / "scm_dag.png")

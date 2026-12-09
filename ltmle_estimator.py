@@ -192,15 +192,32 @@ def _validate_data(data: pd.DataFrame) -> pd.DataFrame:
         raise ValueError("relative_humidity_pct must be between 0 and 100.")
     if not frame["work_rest_ratio"].between(0, 1).all():
         raise ValueError("work_rest_ratio must be a work fraction between 0 and 1.")
+    if not frame["shift_start_hour"].between(0, 24).all():
+        raise ValueError("shift_start_hour must be local decimal hours between 0 and 24.")
+    if not frame["acclimatization_status"].between(0, 1).all():
+        raise ValueError("acclimatization_status must be between 0 and 1.")
+    if (frame[["solar_radiation_w_m2", "wind_speed_m_s"]] < 0).any(axis=None):
+        raise ValueError("Solar radiation and wind speed must be nonnegative.")
     if (frame["staffing_density"] <= 0).any():
         raise ValueError("staffing_density must be positive.")
+    if "synthetic_data" in frame:
+        if frame["synthetic_data"].dtype == object:
+            frame["synthetic_data"] = (
+                frame["synthetic_data"].astype(str).str.strip().str.lower().isin(("true", "1", "yes"))
+            )
+        else:
+            frame["synthetic_data"] = frame["synthetic_data"].astype(bool)
     frame = frame.sort_values(["worker_id", "timestamp"]).reset_index(drop=True)
     return frame
 
 
 def _history_features(frame: pd.DataFrame) -> tuple[pd.DataFrame, list[str]]:
     data = frame.copy()
-    data["previous_strain"] = data.groupby("worker_id")["physiological_heat_strain"].shift().fillna(0.0)
+    previous_mediators = []
+    for mediator in MEDIATOR_COLUMNS:
+        previous = f"previous_{mediator}"
+        data[previous] = data.groupby("worker_id")[mediator].shift().fillna(0.0)
+        previous_mediators.append(previous)
     data["previous_task_intensity"] = data.groupby("worker_id")["task_intensity"].shift().fillna(0.5)
     for action in ACTION_COLUMNS:
         data[f"previous_{action}"] = data.groupby("worker_id")[action].shift().fillna(data[action].median())
@@ -208,7 +225,7 @@ def _history_features(frame: pd.DataFrame) -> tuple[pd.DataFrame, list[str]]:
     histories = [
         *WEATHER_COLUMNS,
         "task_intensity",
-        "previous_strain",
+        *previous_mediators,
         "previous_task_intensity",
         *(f"previous_{column}" for column in ACTION_COLUMNS),
         "day_of_year",
@@ -258,13 +275,14 @@ class _MeanEnsemble:
     def fit(self, x, y):
         self.constant = float(np.mean(y))
         self.single_class = self.classifier and len(np.unique(y)) < 2
-        if not self.single_class:
+        self.constant_target = not self.classifier and np.ptp(y) <= 1e-12
+        if not self.single_class and not self.constant_target:
             for model in self.models:
                 model.fit(x, y)
         return self
 
     def predict(self, x):
-        if self.single_class:
+        if self.single_class or self.constant_target:
             return np.full(len(x), self.constant)
         if self.classifier:
             predictions = [
