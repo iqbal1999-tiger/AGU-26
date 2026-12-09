@@ -7,3 +7,6 @@ dist/
 data/raw/
 models/
 results/
+!results/metrics_summary.csv
+!results/causal_mtp_effects.csv
+!results/run_report.md
