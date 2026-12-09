@@ -129,7 +129,9 @@ def fetch_data(include_osm: bool = True) -> list[str]:
 
     sources_path = ROOT / "data_sources.csv"
     with sources_path.open("w", newline="", encoding="utf-8") as file:
-        writer = csv.DictWriter(file, fieldnames=list(SOURCES[0]))
+        writer = csv.DictWriter(
+            file, fieldnames=list(SOURCES[0]), lineterminator="\n"
+        )
         writer.writeheader()
         writer.writerows(SOURCES)
     print(f"Saved source catalog: {sources_path}")

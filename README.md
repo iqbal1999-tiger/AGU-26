@@ -124,6 +124,9 @@ The simulator exposes configurable environment and scenario assumptions in
 `env.py`. It tracks shipment delays and road disruptions, salinity-linked
 waterborne disease demand, grid outages, PV/BESS/diesel state, vaccine
 temperature excursions, unmet demand, population coverage, and spoilage.
+For this prototype, a community counts as covered only after deliveries reach
+20% of its initial ORS demand and 20% of its initial water-purification-tablet
+demand; this is a simulated service proxy, not a clinical outcome.
 Outputs are simulation metrics, not predictions of real clinical outcomes.
 
 ### Install and run

@@ -118,6 +118,9 @@ class GBMMedicalLogisticsEnv(gym.Env):
         self.demand[:, 1] = self.np_random.uniform(3, 7, len(COMMUNITIES))
         self.demand[:, 2] = self.np_random.uniform(10, 18, len(COMMUNITIES))
         self.demand[:, 3] = self.np_random.uniform(1, 3, len(COMMUNITIES))
+        self.coverage_targets = np.column_stack(
+            (self.demand[:, 0] * 0.2, self.demand[:, 2] * 0.2)
+        )
         self.infections = self.np_random.uniform(2, 8, len(COMMUNITIES)).astype(np.float32)
         self.salinity = self.np_random.uniform(0.55, 0.9, len(COMMUNITIES)).astype(
             np.float32
@@ -281,7 +284,10 @@ class GBMMedicalLogisticsEnv(gym.Env):
                 self.delivered[community, commodity] += amount
                 self.total_delivered += amount
                 self.delivery_hours.append(float(shipment["latency"]))
-                newly_covered = not self.covered[community] and self.delivered[community].sum() > 0
+                newly_covered = not self.covered[community] and (
+                    self.delivered[community, 0] >= self.coverage_targets[community, 0]
+                    and self.delivered[community, 2] >= self.coverage_targets[community, 1]
+                )
                 if newly_covered:
                     self.covered[community] = True
                     reward += 4.0 * float(POPULATIONS[community] / POPULATIONS.sum())
