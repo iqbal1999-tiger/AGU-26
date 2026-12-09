@@ -9,7 +9,7 @@ The four named community proxies have inland distances up to 47 km. This distanc
 ## Run configuration
 
 - Random seed: 42
-- Horizon: 8 hourly steps
+- Horizon: 12 hourly steps
 - Independent evaluation episodes per scenario/policy: 1
 - MAPPO training episodes: 1
 - Scenarios: baseline, Remal-like compound, severe grid/road/heat stress
@@ -25,9 +25,9 @@ Means across evaluation episodes. Delivery latency is delivered-unit-weighted; c
 
 | Policy | Mean delivery latency (h) | Care-coverage proxy | Cold-chain uptime | 3-h restoration | Infection-state total |
 |---|---:|---:|---:|---:|---:|
-| centralized_heuristic | nan | 0.000 | 1.000 | 1.00 h | 23.96 |
-| scm_ltmle_heat_schedule | nan | 0.000 | 1.000 | 1.00 h | 23.96 |
-| mappo_plus_heat_schedule | nan | 0.000 | 1.000 | 1.00 h | 23.96 |
+| centralized_heuristic | nan | 0.000 | 1.000 | not disrupted | 25.63 |
+| scm_ltmle_heat_schedule | nan | 0.000 | 1.000 | not disrupted | 25.63 |
+| mappo_plus_heat_schedule | nan | 0.000 | 1.000 | not disrupted | 25.63 |
 
 `results/metrics_summary.csv` contains all policy/scenario aggregates, including flood depth, salinity, road isolation, assumed care deprivation, delivery, unmet demand, vaccine spoilage, and worker strain.
 

@@ -416,7 +416,7 @@ class IAMEngine:
                 }
             )
 
-    def metrics(self) -> dict[str, float]:
+    def metrics(self) -> dict[str, Any]:
         access = self.road_access.mean(axis=0)
         essential_supply_covered = (
             (self.delivered[:, 0] >= 0.2 * self.initial_demand[:, 0])
@@ -425,10 +425,11 @@ class IAMEngine:
         regional_cold_chain_in_range = bool(
             np.all((self.cold_room_c >= 2.0) & (self.cold_room_c <= 8.0))
         )
+        delivery_latency_observed = self.delivery_latency_weighted_units > 0
         mean_delivery_latency = (
             self.delivery_latency_weighted_hours / self.delivery_latency_weighted_units
-            if self.delivery_latency_weighted_units > 0
-            else float("nan")
+            if delivery_latency_observed
+            else 0.0
         )
         return {
             "mean_flood_depth_m": float(self.flood_depth_m.mean()),
@@ -448,6 +449,7 @@ class IAMEngine:
             ),
             "regional_cold_chain_in_range": float(regional_cold_chain_in_range),
             "mean_delivery_latency_hours": float(mean_delivery_latency),
+            "delivery_latency_observed": float(delivery_latency_observed),
             "infections": float(self.infections.sum()),
             "unmet_demand": float(self.demand.sum()),
             "total_delivered_units": float(self.total_delivered),

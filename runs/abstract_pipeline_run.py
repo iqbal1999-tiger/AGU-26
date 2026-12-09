@@ -91,14 +91,22 @@ def _episode_metrics(rows: list[dict[str, Any]], horizon: int) -> dict[str, floa
     last = rows[-1]
     restored_run = 0
     restoration_hour = math.nan
+    cold_chain_disrupted = False
     for row in rows:
-        if float(row["regional_cold_chain_in_range"]) >= 1:
+        if float(row["regional_cold_chain_in_range"]) < 1:
+            cold_chain_disrupted = True
+            restored_run = 0
+        elif cold_chain_disrupted:
             restored_run += 1
             if restored_run == 3:
                 restoration_hour = float(int(row["hour"]) - 2)
                 break
-        else:
-            restored_run = 0
+    raw_latency = last["mean_delivery_latency_hours"]
+    mean_latency = (
+        float(raw_latency)
+        if float(last["delivery_latency_observed"]) >= 1
+        else math.nan
+    )
     return {
         "mean_flood_depth_m": float(
             np.mean([float(row["mean_flood_depth_m"]) for row in rows])
@@ -126,8 +134,11 @@ def _episode_metrics(rows: list[dict[str, Any]], horizon: int) -> dict[str, floa
             np.mean([float(row["grid_available_fraction"]) for row in rows])
         ),
         "cold_chain_uptime_fraction": float(last["cold_chain_uptime"]),
+        "cold_chain_disrupted": float(
+            any(float(row["regional_cold_chain_in_range"]) < 1 for row in rows)
+        ),
         "hours_to_3h_regional_cold_chain_restoration": restoration_hour,
-        "mean_delivery_latency_hours": float(last["mean_delivery_latency_hours"]),
+        "mean_delivery_latency_hours": mean_latency,
         "modeled_infections_at_horizon": float(last["infections"]),
         "unmet_demand_units_at_horizon": float(last["unmet_demand"]),
         "delivered_units_at_horizon": float(last["total_delivered_units"]),
@@ -336,7 +347,10 @@ def _poster_table(metrics: pd.DataFrame) -> str:
     ):
         row = subset.loc[policy]
         restoration = row["hours_to_3h_regional_cold_chain_restoration"]
-        restoration_text = "not reached" if pd.isna(restoration) else f"{restoration:.1f} h"
+        if row["cold_chain_disrupted"] < 0.5:
+            restoration_text = "not disrupted"
+        else:
+            restoration_text = "not restored" if pd.isna(restoration) else f"{restoration:.1f} h"
         rows.append(
             f"{label} & {row['mean_delivery_latency_hours']:.2f} h & "
             f"{100 * row['care_coverage_proxy_fraction']:.1f}\\% & "
@@ -353,6 +367,7 @@ def _write_poster(poster_path: Path, metrics: pd.DataFrame) -> None:
 \usepackage{graphicx}
 \usepackage{booktabs}
 \usepackage{array}
+\usepackage{textcomp}
 \usetheme{Rays}
 \usecolorstyle{Australia}
 \title{Coupled Simulation of Cyclone Response, Heat-Strain Policies, and Medical Cold-Chain Logistics in the GBM Delta}
@@ -423,7 +438,10 @@ def _write_report(
     ):
         row = remal.loc[policy]
         restoration = row["hours_to_3h_regional_cold_chain_restoration"]
-        restored = "not reached" if pd.isna(restoration) else f"{restoration:.2f} h"
+        if row["cold_chain_disrupted"] < 0.5:
+            restored = "not disrupted"
+        else:
+            restored = "not restored" if pd.isna(restoration) else f"{restoration:.2f} h"
         rows.append(
             f"| {policy} | {row['mean_delivery_latency_hours']:.2f} | "
             f"{row['care_coverage_proxy_fraction']:.3f} | "
