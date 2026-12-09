@@ -384,7 +384,7 @@ Can a coupled hourly Integrated Assessment Model (IAM), longitudinal heat-strain
 \column{0.49}
 \block{Hazard and disease model}{
 \includegraphics[width=\linewidth]{fig1_hazard_outbreak.png}
-The IAM evolves surge/tide/rain inundation, surface salinity, water contamination, road access, grid outages, disease-state totals, and demands for ORS, IV fluids, water-purification tablets, and vaccines. The Remal-like scenario assumes 82\% conventional-care deprivation; this is an input assumption, not a simulator estimate. Community-location proxies span up to 47 km inland; this is not a measured inundation footprint.
+The IAM evolves surge/tide/rain inundation, surface salinity, water contamination, road access, grid outages, disease-state totals, and demands for ORS, IV fluids, water-purification tablets, and vaccines. The generic waterborne-infection state is motivated by Vibrio cholerae and acute watery diarrhea (AWD), but has no pathogen-specific transmission or clinical calibration. The Remal-like scenario assumes 82\% conventional-care deprivation; this is an input assumption, not a simulator estimate. Community-location proxies span up to 47 km inland; this is not a measured inundation footprint.
 }
 \block{Causal heat-strain design}{
 \includegraphics[width=\linewidth]{fig2_ltmle_heat_strain.png}
@@ -461,6 +461,8 @@ def _write_report(
 Completed a seeded end-to-end simulation run. **Every result below is synthetic and exploratory, not an empirical estimate or forecast.** The Remal-like and severe cases are scenario assumptions; this repository does not include historical spatial damage records for calibration or a local occupational cohort. In particular, the 82% conventional-care deprivation in the Remal-like scenario is configured from the abstract and is not an output inferred from data. No statistical-significance or proof claim is made.
 
 The four named community proxies have inland distances up to 47 km. This distance describes the model's spatial proxy extent, not observed inundation. Care coverage is operationalized as the share of communities receiving at least 20% of initial ORS and water-tablet demand, per the repository's existing service proxy; it is not clinical care coverage.
+
+The IAM's generic waterborne-infection state is a scenario proxy motivated by *Vibrio cholerae* and acute watery diarrhea (AWD); pathogen-specific transmission, clinical outcomes, and outbreak calibration are not represented.
 
 ## Run configuration
 
