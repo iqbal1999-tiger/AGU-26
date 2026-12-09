@@ -1,0 +1,23 @@
+[build-system]
+requires = ["setuptools==80.9.0"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "gbm-cyclone-medical-marl"
+version = "0.1.0"
+description = "Research simulation for post-cyclone medical logistics and cold-chain resilience in coastal Bangladesh"
+readme = "README.md"
+requires-python = ">=3.10"
+dependencies = [
+    "gymnasium==1.2.1",
+    "matplotlib==3.10.3",
+    "numpy==2.2.6",
+]
+
+[project.scripts]
+gbm-fetch-data = "fetch_data:main"
+gbm-train-marl = "train_marl:main"
+gbm-evaluate = "evaluate:main"
+
+[tool.setuptools]
+py-modules = ["env", "evaluate", "fetch_data", "train_marl"]

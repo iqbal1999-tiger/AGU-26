@@ -89,4 +89,71 @@ This is a research simulation, not a clinical decision system or operational dis
 
 ## Status
 
-Project scaffold and research protocol: to be established. Models, experiments, and results: not yet implemented.
+The repository includes a runnable research prototype. It does not claim
+empirical model performance or operational calibration to Cyclone Remal.
+Geographic positions, demand, infection dynamics, network disruption, and power
+parameters in the default simulator are transparent scenario assumptions.
+
+## Runnable prototype
+
+```text
+.
+├── env.py                 # Gymnasium parallel-action logistics / microgrid environment
+├── train_marl.py          # Shared-policy MAPPO variant with centralized value critic
+├── evaluate.py            # Paired-seed comparison, metrics, and bar-chart output
+├── fetch_data.py          # NASA POWER / OSM requests and data-source catalog generation
+├── data_sources.csv       # Public source links, coverage, access type, and intended use
+├── data/raw/              # Downloaded data (created by fetch_data.py; not committed)
+├── models/                # Trained policy (created by train_marl.py)
+├── results/               # Evaluation CSV/JSON and figure (created by evaluate.py)
+└── pyproject.toml          # Installable project and runtime dependencies
+```
+
+Six agents act simultaneously each hour: three dispatch policies route ORS,
+IV fluids, water-purification tablets, and vaccines; three local microgrid
+policies manage PV charging, battery use, diesel backup, and cold-chain
+temperature. Local observations are noisy and incomplete. The MAPPO-style
+trainer shares a categorical actor across agents and learns a centralized value
+critic from concatenated agent observations, giving centralized training with
+decentralized execution. The comparator is a transparent greedy centralized
+dispatch/power heuristic. Both policies use the same simulator and evaluation
+seeds; differences in policy actions can still lead to different subsequent
+random events.
+
+The simulator exposes configurable environment and scenario assumptions in
+`env.py`. It tracks shipment delays and road disruptions, salinity-linked
+waterborne disease demand, grid outages, PV/BESS/diesel state, vaccine
+temperature excursions, unmet demand, population coverage, and spoilage.
+For this prototype, a community counts as covered only after deliveries reach
+20% of its initial ORS demand and 20% of its initial water-purification-tablet
+demand; this is a simulated service proxy, not a clinical outcome.
+Outputs are simulation metrics, not predictions of real clinical outcomes.
+
+### Install and run
+
+From the repository root, with Python 3.10 or newer:
+
+```bash
+python -m venv .venv
+source .venv/bin/activate          # Windows: .venv\Scripts\activate
+python -m pip install --upgrade pip
+python -m pip install -e .
+python fetch_data.py               # Adds current weather/network context when reachable
+python train_marl.py --episodes 200 --horizon 24 --seed 42
+python evaluate.py --policy models/mappo_policy.npz --episodes 30 --horizon 24 --seed 500
+```
+
+Data ingestion always regenerates `data_sources.csv`; NASA POWER daily weather
+and an optional bounded OpenStreetMap road extract are saved under
+`data/raw/`. Use `python fetch_data.py --skip-osm` when the Overpass service is
+unavailable. The simulator currently retains illustrative route times and
+populations: downloaded road geometry is context for future calibration, not a
+claim that the evaluation routes on OSM. HDX boundaries, WorldPop, WHO
+surveillance, and UNICEF reporting are documented in the source catalog for
+transparent spatial/health calibration; the simulator does not infer local
+cases or clinical demand from them. Large downloads are not checked into Git.
+
+Training saves the MAPPO policy and `models/training_metrics.csv`. Evaluation
+saves per-episode results (`results/evaluation_metrics.csv`), mean metrics
+(`results/evaluation_summary.json`), and a latency/coverage/cold-chain
+comparison figure (`results/policy_comparison.png`).
