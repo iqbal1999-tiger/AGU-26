@@ -268,7 +268,7 @@ or used as calibrated model inputs.
 | WorldPop Bangladesh population counts | 2020, approximately 100 m; candidate population calibration | [WorldPop dataset](https://hub.worldpop.org/geodata/summary?id=25280) |
 | Bangladesh Salinity Information System | River salinity by year, district, upazila, and river; calibration reference | [Bangladesh Open Data](https://data.gov.bd/dataset/salinity-information-system/resource/441ba431-1d65-4989-8e94-c3472d1a517e) |
 | NOAA IBTrACS v04r01 | Global cyclone best-track archive; track verification reference | [IBTrACS CSV](https://www.ncei.noaa.gov/data/international-best-track-archive-for-climate-stewardship-ibtracs/v04r01/access/csv/ibtracs.ALL.list.v04r01.csv) |
-| Copernicus Emergency Management Service | Bangladesh flooding context, May–June 2024 | [Copernicus EMS report](https://emergency.copernicus.eu/news/flooding-in-bangladesh-may-to-june-2024/) |
+| Copernicus EMS Bangladesh flooding report | Bangladesh flood context, May–June 2024; not a downloaded flood footprint | [Copernicus EMS report](https://emergency.copernicus.eu/news/flooding-in-bangladesh-may-to-june-2024/) |
 | WHO Global Cholera and AWD Dashboard | Public disease-surveillance reference | [WHO data downloads](https://who-global-cholera-and-awd-dashboard-1-who.hub.arcgis.com/pages/data-download) |
 | UNICEF Bangladesh Remal Situation Report No. 5 | Cyclone response context, 9 June 2024 | [UNICEF report](https://www.unicef.org/documents/bangladesh-humanitarian-situation-report-no-5-cyclone-remal-09-june-2024) |
 

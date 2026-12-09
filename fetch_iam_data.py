@@ -115,13 +115,13 @@ DATA_SOURCES = [
         "How_Used_In_Model": "Reference for event-track verification and future hazard calibration; scenario surge and wind profiles here are not fitted to IBTrACS.",
     },
     {
-        "Dataset_Name": "Copernicus Emergency Management Service Mapping",
-        "Category": "Flood / satellite mapping",
+        "Dataset_Name": "Copernicus EMS Bangladesh flooding report, May–June 2024",
+        "Category": "Flood / event report",
         "Provider_Organization": "European Commission Copernicus Emergency Management Service",
-        "Spatial_Temporal_Coverage": "Event-based satellite mapping activations, including Bangladesh flood/cyclone events when activated",
+        "Spatial_Temporal_Coverage": "Bangladesh flooding context, including impacts associated with Cyclone Remal, May–June 2024",
         "Direct_URL_Link": "https://emergency.copernicus.eu/news/flooding-in-bangladesh-may-to-june-2024/",
-        "License_or_Access_Type": "Public map products; product-specific attribution and reuse terms apply",
-        "How_Used_In_Model": "Reference catalogue for validating inundation extent; flood depths and inland reach are scenario assumptions, not extracted from a Remal footprint.",
+        "License_or_Access_Type": "Public report; publication-specific copyright and reuse terms apply",
+        "How_Used_In_Model": "Event-impact context for scenario design; flood depths and inland reach are assumptions, not extracted from a Remal footprint.",
     },
     {
         "Dataset_Name": "WHO Global Cholera and AWD Dashboard data downloads",

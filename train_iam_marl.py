@@ -58,11 +58,23 @@ def train(
             actions, log_probabilities = policy.act(observation_batch)
             before_delivered = engine.total_delivered
             before_demand = float(engine.demand.sum())
+            before_spoilage = engine.vaccine_spoilage
             controls = decode_mappo_actions(engine, actions)
             engine.step(controls)
             delivery_reward = engine.total_delivered - before_delivered
             demand_change = float(engine.demand.sum()) - before_demand
-            reward = 0.16 * delivery_reward - 0.012 * max(0.0, demand_change)
+            cold_chain_reward = 0.25 * float(
+                np.mean((engine.cold_room_c >= 2.0) & (engine.cold_room_c <= 8.0))
+            )
+            spoilage_penalty = 0.04 * (engine.vaccine_spoilage - before_spoilage)
+            worker_penalty = 0.05 * float(engine.worker_strain.mean())
+            reward = (
+                0.16 * delivery_reward
+                - 0.012 * max(0.0, demand_change)
+                + cold_chain_reward
+                - spoilage_penalty
+                - worker_penalty
+            )
             total_reward += reward
             trajectory.append(
                 {

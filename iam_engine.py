@@ -40,7 +40,8 @@ class IAMEngine:
 
     Policy actions may contain ``shipments`` (depot x community x commodity
     amounts), ``power_modes`` (one mode per depot: 0 auto, 1 charge, 2 battery,
-    3 diesel, 4 shed), and worker ``work_rest_ratio`` values in [0, 1].
+    3 diesel, 4 shed), and per-depot ``work_rest_ratio``, ``staffing_density``,
+    and ``shift_start_hour`` values.
     """
 
     def __init__(
@@ -228,6 +229,7 @@ class IAMEngine:
         power_modes = np.asarray(actions.get("power_modes", np.zeros(3)), dtype=int)
         work_rest = np.asarray(actions.get("work_rest_ratio", np.full(3, 0.75)), dtype=float)
         staffing = np.asarray(actions.get("staffing_density", np.ones(3)), dtype=float)
+        shift_start = np.asarray(actions.get("shift_start_hour", np.full(3, 8.0)), dtype=float)
         if shipments.shape != (3, 4, 4) or np.any(~np.isfinite(shipments)) or np.any(shipments < 0):
             raise ValueError("shipments must be finite nonnegative amounts with shape (3, 4, 4)")
         if power_modes.shape != (3,) or np.any((power_modes < 0) | (power_modes > 4)):
@@ -236,12 +238,14 @@ class IAMEngine:
             raise ValueError("work_rest_ratio must contain three values in [0, 1]")
         if staffing.shape != (3,) or np.any(~np.isfinite(staffing)) or np.any(staffing <= 0):
             raise ValueError("staffing_density must contain three positive finite values")
+        if shift_start.shape != (3,) or np.any(~np.isfinite(shift_start)) or np.any((shift_start < 0) | (shift_start > 24)):
+            raise ValueError("shift_start_hour must contain three values in [0, 24]")
 
         self._advance_power(power_modes)
         self._dispatch(shipments)
         self._advance_shipments()
         self._advance_disease()
-        self._advance_workers(work_rest, staffing)
+        self._advance_workers(work_rest, staffing, shift_start)
         self.hour += 1
         self._advance_hazards()
         row = self.metrics()
@@ -339,7 +343,9 @@ class IAMEngine:
         if self.hour % 6 == 0:
             self.demand[:, 3] += 0.15
 
-    def _advance_workers(self, work_rest: np.ndarray, staffing: np.ndarray) -> None:
+    def _advance_workers(
+        self, work_rest: np.ndarray, staffing: np.ndarray, shift_start: np.ndarray
+    ) -> None:
         weather = self.last_weather
         heat_load = max(0.0, weather["air_temperature_c"] - 26.0)
         humidity_load = weather["relative_humidity_pct"] / 100.0
@@ -386,7 +392,7 @@ class IAMEngine:
                     "solar_radiation_w_m2": weather["solar_radiation_w_m2"],
                     "wind_speed_m_s": weather["wind_speed_m_s"],
                     "work_rest_ratio": ratio,
-                    "shift_start_hour": 6.0,
+                    "shift_start_hour": float(shift_start[depot]),
                     "acclimatization_status": int(self.hour >= 24 or index % 4 == 0),
                     "staffing_density": float(staffing[depot]),
                     "task_intensity": task_intensity,

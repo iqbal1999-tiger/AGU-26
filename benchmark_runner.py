@@ -56,6 +56,7 @@ def centralized_actions(engine: IAMEngine) -> dict[str, Any]:
         "power_modes": power_modes,
         "work_rest_ratio": np.full(3, 0.75),
         "staffing_density": np.ones(3),
+        "shift_start_hour": np.full(3, 8.0),
     }
 
 
@@ -65,6 +66,7 @@ def scm_ltmle_schedule_actions(engine: IAMEngine) -> dict[str, Any]:
     temperature = engine.last_weather["air_temperature_c"]
     ratios = np.full(3, 0.75 if temperature < 32.0 else 0.5)
     staffing = np.full(3, 1.0 if temperature < 32.0 else 1.15)
+    actions["shift_start_hour"] = np.full(3, 7.0 if temperature < 32.0 else 6.0)
     depot_strain = engine.worker_strain.reshape(len(DEPOTS), -1).max(axis=1)
     ratios = np.where(depot_strain > 0.35, np.minimum(ratios, 0.45), ratios)
     actions["work_rest_ratio"] = ratios
@@ -106,6 +108,9 @@ def decode_mappo_actions(engine: IAMEngine, actions: np.ndarray) -> dict[str, An
         "staffing_density": np.full(
             3, 1.15 if engine.last_weather["air_temperature_c"] >= 32 else 1.0
         ),
+        "shift_start_hour": np.full(
+            3, 6.0 if engine.last_weather["air_temperature_c"] >= 32 else 7.0
+        ),
     }
 
 
@@ -144,6 +149,8 @@ def run_benchmark(
     if episodes < 1:
         raise ValueError("episodes must be at least one")
     scenarios = scenarios or scenario_suite(horizon_hours, seed)
+    if not scenarios:
+        raise ValueError("at least one scenario is required")
     policies = _policy_set(marl_policy_path)
     metric_rows: list[dict[str, Any]] = []
     worker_rows: list[dict[str, Any]] = []
@@ -211,29 +218,49 @@ def _summarize(rows: list[dict[str, Any]]) -> list[dict[str, Any]]:
     grouped: dict[tuple[str, str], list[dict[str, Any]]] = {}
     for row in rows:
         grouped.setdefault(tuple(row[key] for key in keys), []).append(row)
-    metrics = (
+    time_average_metrics = (
         "mean_flood_depth_m",
         "mean_salinity_ppt",
         "mean_road_access",
         "grid_available_fraction",
         "cold_chain_uptime",
+        "mean_worker_strain",
+        "mean_worker_core_temp_c",
+    )
+    final_metrics = (
         "infections",
         "unmet_demand",
         "total_delivered_units",
         "vaccine_spoilage",
-        "mean_worker_strain",
-        "mean_worker_core_temp_c",
         "worker_heat_exposure_hours",
     )
     summaries = []
     for (scenario, policy), values in grouped.items():
+        episodes: dict[int, list[dict[str, Any]]] = {}
+        for row in values:
+            episodes.setdefault(int(row["episode"]), []).append(row)
+        episode_summaries = []
+        for episode_rows in episodes.values():
+            episode_rows.sort(key=lambda row: int(row["hour"]))
+            episode_summaries.append(
+                {
+                    **{
+                        metric: float(np.mean([row[metric] for row in episode_rows]))
+                        for metric in time_average_metrics
+                    },
+                    **{metric: float(episode_rows[-1][metric]) for metric in final_metrics},
+                }
+            )
         summaries.append(
             {
                 "scenario": scenario,
                 "policy": policy,
-                "episodes": len({row["episode"] for row in values}),
+                "episodes": len(episodes),
                 "hours": len(values),
-                **{metric: float(np.mean([row[metric] for row in values])) for metric in metrics},
+                **{
+                    metric: float(np.mean([episode[metric] for episode in episode_summaries]))
+                    for metric in (*time_average_metrics, *final_metrics)
+                },
             }
         )
     return summaries
