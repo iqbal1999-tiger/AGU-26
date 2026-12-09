@@ -129,6 +129,71 @@ For this prototype, a community counts as covered only after deliveries reach
 demand; this is a simulated service proxy, not a clinical outcome.
 Outputs are simulation metrics, not predictions of real clinical outcomes.
 
+## Occupational heat-strain causal framework (separate study)
+
+The occupational study is a separate, observational research framework; it
+does not change the medical-logistics simulator's estimand. Its longitudinal
+DAG separates NASA weather covariates (air temperature, relative humidity,
+solar radiation, and wind) from organizational interventions (work/rest
+fraction, shift start, acclimatization, and staffing). Weather, task context,
+and prior strain affect current strain and outcomes; current strain also
+affects later task assignment and intervention, creating time-varying
+confounding. Physiological strain mediates effects on acute illness/injury.
+
+The framework is intentionally transparent about data limits. NASA POWER and
+ERA5-HEAT provide ambient gridded exposures, not personal measurements, WBGT,
+core temperature, or worker injury records. WHO/ILO publications and NIOSH/ISO
+standards provide context and measurement guidance, not a local worker cohort.
+`--demo` generates fully synthetic worker, physiology, and injury fields to
+exercise the pipeline; those outputs are not empirical findings. Real
+estimation requires a locally collected or otherwise valid worker-shift file
+containing the required exposure, action, mediator, and binary outcome columns.
+
+### Causal project files
+
+```text
+scm_dag.py                  # Longitudinal DAG definition and rendered figure
+ltmle_estimator.py          # Group-cross-fitted sequential doubly robust estimator
+policy_analysis.py          # MTP dose response, uncertainty, and schedule lookup
+fetch_thermal_health_data.py # NASA POWER hourly ingestion and source catalog
+causal_data_sources.csv     # Data, API, guidance, and standards provenance
+```
+
+### Install and run
+
+```bash
+python -m pip install -e .
+# Fetch hourly coastal Bangladesh weather and always regenerate the provenance catalog
+python fetch_thermal_health_data.py --start 2024-05-20 --end 2024-06-30
+# Run one synthetic end-to-end estimate (real weather is used if fetched)
+python ltmle_estimator.py --demo --weather data/raw/bangladesh_hourly_weather.csv
+# Evaluate work/rest MTPs and write causal results, plots, and optimal schedule CSV
+python policy_analysis.py --demo --weather data/raw/bangladesh_hourly_weather.csv
+```
+
+To analyze real worker data, supply `--data path/to/worker_shifts.csv` instead
+of `--demo`. Required columns are `worker_id`, `timestamp`, `air_temperature_c`,
+`relative_humidity_pct`, `solar_radiation_w_m2`, `wind_speed_m_s`,
+`work_rest_ratio`, `shift_start_hour`, `acclimatization_status`,
+`staffing_density`, `physiological_heat_strain`, `core_temp_c`, `psi`,
+`heart_rate_drift`, `dehydration_pct`, and `acute_injury`; `task_intensity` is
+also used and defaults only if absent. Work/rest ratio is work minutes divided
+by total cycle minutes (45/15 = 0.75; 30/30 = 0.50). The estimator groups
+cross-fitting by worker, combines logistic/Lasso, random-forest, and gradient-
+boosting nuisance learners, and reports a worker-bootstrap 95% interval for
+the sequential DR risk difference. The default MTP shifts starts two hours
+earlier, enforces 30/30 cycles above 33°C, increases staffing during strong
+solar exposure, and represents an acclimatization program. Its staffing and
+capacity constraints are planning assumptions, not validated safe-work limits.
+
+Outputs are written under `results/causal/`, including
+`mtp_risk_estimates.csv`, `mtp_dose_response.png`, `scm_dag.png`, and
+`optimal_shift_policies.csv`. The schedule table is a research/simulation
+lookup, not operational medical or workforce advice. Interpret causal effects
+only under consistency, exchangeability, positivity, correct time ordering,
+and valid worker-level data assumptions. Inspect adherence and weights for
+positivity problems and locally validate all policies before use.
+
 ### Install and run
 
 From the repository root, with Python 3.10 or newer:

@@ -12,12 +12,26 @@ dependencies = [
     "gymnasium==1.2.1",
     "matplotlib==3.10.3",
     "numpy==2.2.6",
+    "pandas==2.3.3",
+    "scikit-learn==1.7.2",
 ]
 
 [project.scripts]
 gbm-fetch-data = "fetch_data:main"
 gbm-train-marl = "train_marl:main"
 gbm-evaluate = "evaluate:main"
+agu-fetch-thermal-data = "fetch_thermal_health_data:main"
+agu-ltmle = "ltmle_estimator:main"
+agu-policy-analysis = "policy_analysis:main"
 
 [tool.setuptools]
-py-modules = ["env", "evaluate", "fetch_data", "train_marl"]
+py-modules = [
+    "env",
+    "evaluate",
+    "fetch_data",
+    "fetch_thermal_health_data",
+    "ltmle_estimator",
+    "policy_analysis",
+    "scm_dag",
+    "train_marl",
+]
