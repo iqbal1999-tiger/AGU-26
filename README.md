@@ -304,3 +304,25 @@ Training saves the MAPPO policy and `models/training_metrics.csv`. Evaluation
 saves per-episode results (`results/evaluation_metrics.csv`), mean metrics
 (`results/evaluation_summary.json`), and a latency/coverage/cold-chain
 comparison figure (`results/policy_comparison.png`).
+
+## Selected academic references
+
+These publications provide methodological context for the project; they do not
+validate its local scenario assumptions, simulated outcomes, or calibration.
+
+- Humanitarian logistics in disaster relief: Kovács, G., & Spens, K. M. (2007).
+  “Humanitarian logistics in disaster relief operations.” *International
+  Journal of Physical Distribution & Logistics Management*, 37(2), 99–114.
+  [https://doi.org/10.1108/09600030710734820](https://doi.org/10.1108/09600030710734820)
+- Cooperative multi-agent PPO (including IPPO/MAPPO): Yu, C., et al. (2022).
+  “The Surprising Effectiveness of PPO in Cooperative, Multi-Agent Games.”
+  [arXiv:2103.01955](https://arxiv.org/abs/2103.01955)
+- Longitudinal targeted learning with time-dependent confounding: van der Laan,
+  M. J., & Gruber, S. (2012). “Targeted minimum loss based estimation of causal
+  effects of multiple time point interventions.” *The International Journal of
+  Biostatistics*, 8(1).
+  [https://doi.org/10.1515/1557-4679.1370](https://doi.org/10.1515/1557-4679.1370)
+- Marginal structural models and causal inference: Robins, J. M., Hernán, M. A.,
+  & Brumback, B. (2000). “Marginal structural models and causal inference in
+  epidemiology.” *Epidemiology*, 11(5), 550–560.
+  [https://doi.org/10.1097/00001648-200009000-00011](https://doi.org/10.1097/00001648-200009000-00011)
